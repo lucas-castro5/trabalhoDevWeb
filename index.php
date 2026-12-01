@@ -4,6 +4,9 @@ include 'Conexao.php';
 include 'Perfil.php';
 include 'Usuario.php';
 include 'Pet.php';
+include 'Token.php';
+
+date_default_timezone_set('America/Sao_Paulo');
 
 const OPCOES_JSON = JSON_PRETTY_PRINT
     | JSON_UNESCAPED_UNICODE
@@ -28,6 +31,42 @@ function lerJson(): array
         responder(['detail' => 'JSON inválido'], 400);
     }
     return $dados;
+}
+
+// Chamada no INÍCIO de toda rota protegida. Se o token faltar, não existir ou estiver
+// expirado, responde 401 e encerra; se estiver tudo certo, devolve o token validado.
+function exigirToken(): string
+{
+    $cabecalho = $_SERVER['HTTP_AUTHORIZATION']
+        ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+        ?? '';
+
+    if (trim($cabecalho) === '') {
+        responder(['detail' => 'Token não informado'], 401);
+    }
+    if (!preg_match('/^Bearer\s+(\S+)$/i', trim($cabecalho), $m)
+        || !(new Token())->buscarValido($m[1])) {
+        responder(['detail' => 'Token inválido ou expirado'], 401);
+    }
+    return $m[1];
+}
+
+function validarLogin(array $dados): void
+{
+    $erros = [];
+    $email = trim((string) ($dados['email'] ?? ''));
+    $senha = (string) ($dados['senha'] ?? '');
+
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $erros[] = 'O e-mail informado é inválido';
+    }
+    if ($senha === '') {
+        $erros[] = 'A senha é obrigatória';
+    }
+
+    if (!empty($erros)) {
+        responder(['detail' => 'Dados inválidos', 'erros' => $erros], 422);
+    }
 }
 
 function validarTutor(array $dados): void
@@ -139,6 +178,35 @@ $caminho = rtrim($caminho, '/') ?: '/';
 
 try {
 
+    // POST /login -> confere e-mail e senha e devolve um token novo
+    if ($metodo === 'POST' && $caminho === '/login') {
+        $dados = lerJson();
+        validarLogin($dados);
+
+        $usuario = (new Usuario())->buscarFuncionarioPorEmail(trim($dados['email']));
+        // Mesma mensagem para e-mail inexistente e senha errada (não revela quais e-mails existem)
+        if (!$usuario || !password_verify((string) $dados['senha'], $usuario['senha_hash'])) {
+            responder(['detail' => 'E-mail ou senha inválidos'], 401);
+        }
+
+        $tokens = new Token();
+        $tokens->excluirExpirados();
+        $novo = $tokens->criar((int) $usuario['id']);
+
+        responder([
+            'token' => $novo['token'],
+            'tipo' => 'Bearer',
+            'expira_em' => $novo['expira_em'],
+        ]);
+    }
+
+    // POST /logout -> apaga o token da tabela; depois disso ele passa a dar 401
+    if ($metodo === 'POST' && $caminho === '/logout') {
+        $token = exigirToken();
+        (new Token())->excluir($token);
+        responder(null, 204);
+    }
+
     // GET /tutores
     if ($metodo === 'GET' && $caminho === '/tutores') {
         $usuario = new Usuario();
@@ -175,6 +243,7 @@ try {
 
     // POST /tutores -> cria um novo tutor a partir do JSON enviado (retorna 201 Created)
     if ($metodo === 'POST' && $caminho === '/tutores') {
+        exigirToken();
         $dados = lerJson();       // lê o corpo da requisição
         validarTutor($dados);     // garante nome, telefone e e-mail válidos
         $usuario = new Usuario();
@@ -184,6 +253,7 @@ try {
 
     // PUT /tutores/{id} -> atualiza o tutor; $partes[1] contém o id capturado pela regex
     if ($metodo === 'PUT' && preg_match('#^/tutores/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $dados = lerJson();
         validarTutor($dados);
         $id = (int) $partes[1];
@@ -197,6 +267,7 @@ try {
 
     // DELETE /tutores/{id} -> exclui o tutor; retorna 204 (sem conteúdo) se der certo
     if ($metodo === 'DELETE' && preg_match('#^/tutores/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $usuario = new Usuario();
         if ($usuario->excluir((int) $partes[1])) {
             http_response_code(204);
@@ -227,6 +298,7 @@ try {
 
     // POST /pets -> cria um novo pet (retorna 201 Created)
     if ($metodo === 'POST' && $caminho === '/pets') {
+        exigirToken();
         $dados = lerJson();
         validarPet($dados);
         $pet = new Pet();
@@ -244,6 +316,7 @@ try {
 
     // PUT /pets/{id} -> atualiza o pet
     if ($metodo === 'PUT' && preg_match('#^/pets/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $dados = lerJson();
         validarPet($dados);
         $id = (int) $partes[1];
@@ -265,6 +338,7 @@ try {
 
     // DELETE /pets/{id} -> exclui o pet; retorna 204 (sem conteúdo) se der certo
     if ($metodo === 'DELETE' && preg_match('#^/pets/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $pet = new Pet();
         if ($pet->excluir((int) $partes[1])) {
             http_response_code(204);
@@ -293,6 +367,7 @@ try {
 
     // POST /perfis -> cria um novo perfil (retorna 201 Created)
     if ($metodo === 'POST' && $caminho === '/perfis') {
+        exigirToken();
         $dados = lerJson();
         validarPerfil($dados);
         $perfil = new Perfil();
@@ -302,6 +377,7 @@ try {
 
     // PUT /perfis/{id} -> atualiza o perfil
     if ($metodo === 'PUT' && preg_match('#^/perfis/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $dados = lerJson();
         validarPerfil($dados);
         $id = (int) $partes[1];
@@ -315,6 +391,7 @@ try {
 
     // DELETE /perfis/{id} -> exclui o perfil; retorna 204 (sem conteúdo) se der certo
     if ($metodo === 'DELETE' && preg_match('#^/perfis/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $perfil = new Perfil();
         if ($perfil->excluir((int) $partes[1])) {
             http_response_code(204);
@@ -325,6 +402,7 @@ try {
 
     // GET /usuarios
     if ($metodo === 'GET' && $caminho === '/usuarios') {
+        exigirToken();
         $usuarios = (new Usuario())->listarTodos();
         responder([
             'total' => count($usuarios),
@@ -334,6 +412,7 @@ try {
 
     // GET /usuarios/{id}
     if ($metodo === 'GET' && preg_match('#^/usuarios/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $usuario = (new Usuario())->listarPorId((int) $partes[1]);
         if (!$usuario) {
             responder(['detail' => 'Usuário não encontrado'], 404);
@@ -343,6 +422,7 @@ try {
 
     // POST /usuarios -> cria um novo usuário (retorna 201 Created)
     if ($metodo === 'POST' && $caminho === '/usuarios') {
+        exigirToken();
         $dados = lerJson();
         validarUsuario($dados);
         if (!(new Perfil())->listarPorId((int) $dados['id_perfil'])) {
@@ -361,6 +441,7 @@ try {
 
     // PUT /usuarios/{id} -> atualiza o usuário
     if ($metodo === 'PUT' && preg_match('#^/usuarios/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $dados = lerJson();
         validarUsuario($dados);
         if (!(new Perfil())->listarPorId((int) $dados['id_perfil'])) {
@@ -383,6 +464,7 @@ try {
 
     // DELETE /usuarios/{id} -> exclui o usuário; retorna 204 (sem conteúdo) se der certo
     if ($metodo === 'DELETE' && preg_match('#^/usuarios/(\d+)$#', $caminho, $partes)) {
+        exigirToken();
         $usuario = new Usuario();
         if ($usuario->excluirUsuario((int) $partes[1])) {
             http_response_code(204);

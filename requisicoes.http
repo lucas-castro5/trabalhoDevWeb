@@ -1,4 +1,69 @@
 @baseUrl = http://localhost/petcare
+@token = {{login.response.body.token}}
+
+### =====================================================
+### LOGIN (rode primeiro: as rotas protegidas usam o token daqui)
+### =====================================================
+
+### Login com o usuário de teste (200 com o token)
+# @name login
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "professor@petcare.com",
+  "senha": "123456"
+}
+
+### Login com senha errada (401)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "professor@petcare.com",
+  "senha": "senhaerrada"
+}
+
+### Login com e-mail que não existe (401, mesma mensagem)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "naoexiste@petcare.com",
+  "senha": "123456"
+}
+
+### Login com dados inválidos (422)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "invalido"
+}
+
+### Login com corpo que não é JSON (400)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+isso nao e json
+
+### =====================================================
+### TOKEN: casos de 401
+### =====================================================
+
+### Rota protegida sem o cabeçalho Authorization (401 Token não informado)
+POST {{baseUrl}}/tutores
+Content-Type: application/json
+
+{
+  "nome": "Sem Token",
+  "telefone": "61999990000",
+  "email": "semtoken@email.com"
+}
+
+### Rota protegida com token inválido (401 Token inválido ou expirado)
+DELETE {{baseUrl}}/pets/1
+Authorization: Bearer tokenquenaoexiste123
 
 ### =====================================================
 ### TUTORES
@@ -22,6 +87,7 @@ GET {{baseUrl}}/tutores/999/pets
 ### Cadastrar novo tutor (201)
 # @name criarTutor
 POST {{baseUrl}}/tutores
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -32,6 +98,7 @@ Content-Type: application/json
 
 ### Cadastrar tutor com e-mail duplicado (409)
 POST {{baseUrl}}/tutores
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -42,6 +109,7 @@ Content-Type: application/json
 
 ### Cadastrar tutor com dados inválidos (422)
 POST {{baseUrl}}/tutores
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -52,12 +120,14 @@ Content-Type: application/json
 
 ### Enviar corpo que não é JSON válido (400)
 POST {{baseUrl}}/tutores
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 isso nao e json
 
 ### Atualizar tutor (200)
 PUT {{baseUrl}}/tutores/{{criarTutor.response.body.id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -68,6 +138,7 @@ Content-Type: application/json
 
 ### Atualizar tutor reenviando os mesmos dados (200)
 PUT {{baseUrl}}/tutores/{{criarTutor.response.body.id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -78,6 +149,7 @@ Content-Type: application/json
 
 ### Atualizar tutor inexistente (404)
 PUT {{baseUrl}}/tutores/999
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -88,6 +160,7 @@ Content-Type: application/json
 
 ### Atualizar tutor com e-mail já usado por outro tutor (409)
 PUT {{baseUrl}}/tutores/{{criarTutor.response.body.id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -98,6 +171,7 @@ Content-Type: application/json
 
 ### Atualizar tutor com dados inválidos (422)
 PUT {{baseUrl}}/tutores/2
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -108,12 +182,15 @@ Content-Type: application/json
 
 ### Excluir tutor que possui pets vinculados (409 - ON DELETE RESTRICT)
 DELETE {{baseUrl}}/tutores/2
+Authorization: Bearer {{token}}
 
 ### Excluir tutor inexistente (404)
 DELETE {{baseUrl}}/tutores/999
+Authorization: Bearer {{token}}
 
 ### Excluir tutor sem pets (204)
 DELETE {{baseUrl}}/tutores/{{criarTutor.response.body.id}}
+Authorization: Bearer {{token}}
 
 ### =====================================================
 ### PETS
@@ -137,6 +214,7 @@ GET {{baseUrl}}/pets/999
 ### Cadastrar novo pet (201)
 # @name criarPet
 POST {{baseUrl}}/pets
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -150,6 +228,7 @@ Content-Type: application/json
 
 ### Cadastrar pet com dados inválidos (422)
 POST {{baseUrl}}/pets
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -163,6 +242,7 @@ Content-Type: application/json
 
 ### Cadastrar pet com tutor_id inexistente (422)
 POST {{baseUrl}}/pets
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -176,6 +256,7 @@ Content-Type: application/json
 
 ### Atualizar pet (200)
 PUT {{baseUrl}}/pets/{{criarPet.response.body.id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -189,6 +270,7 @@ Content-Type: application/json
 
 ### Atualizar pet reenviando os mesmos dados (200)
 PUT {{baseUrl}}/pets/{{criarPet.response.body.id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -202,6 +284,7 @@ Content-Type: application/json
 
 ### Atualizar pet inexistente (404)
 PUT {{baseUrl}}/pets/999
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -215,6 +298,7 @@ Content-Type: application/json
 
 ### Atualizar pet com dados inválidos (422)
 PUT {{baseUrl}}/pets/1
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -227,9 +311,11 @@ Content-Type: application/json
 
 ### Excluir pet (204)
 DELETE {{baseUrl}}/pets/{{criarPet.response.body.id}}
+Authorization: Bearer {{token}}
 
 ### Excluir pet inexistente (404)
 DELETE {{baseUrl}}/pets/999
+Authorization: Bearer {{token}}
 
 ### =====================================================
 ### PERFIS
@@ -247,6 +333,7 @@ GET {{baseUrl}}/perfis/999
 ### Cadastrar novo perfil (201)
 # @name criarPerfil
 POST {{baseUrl}}/perfis
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -255,6 +342,7 @@ Content-Type: application/json
 
 ### Atualizar perfil (200)
 PUT {{baseUrl}}/perfis/{{criarPerfil.response.body.id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -263,6 +351,7 @@ Content-Type: application/json
 
 ### Excluir perfil (204)
 DELETE {{baseUrl}}/perfis/{{criarPerfil.response.body.id}}
+Authorization: Bearer {{token}}
 
 ### =====================================================
 ### USUÁRIOS
@@ -270,16 +359,20 @@ DELETE {{baseUrl}}/perfis/{{criarPerfil.response.body.id}}
 
 ### Listar usuários (200)
 GET {{baseUrl}}/usuarios
+Authorization: Bearer {{token}}
 
 ### Buscar usuário por ID (200)
 GET {{baseUrl}}/usuarios/1
+Authorization: Bearer {{token}}
 
 ### Buscar usuário inexistente (404)
 GET {{baseUrl}}/usuarios/999
+Authorization: Bearer {{token}}
 
 ### Cadastrar novo usuário com senha (salva com password_hash) (201)
 # @name criarUsuario
 POST {{baseUrl}}/usuarios
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -292,6 +385,7 @@ Content-Type: application/json
 
 ### Atualizar usuário (200)
 PUT {{baseUrl}}/usuarios/{{criarUsuario.response.body.id}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -304,6 +398,7 @@ Content-Type: application/json
 
 ### Excluir usuário (204)
 DELETE {{baseUrl}}/usuarios/{{criarUsuario.response.body.id}}
+Authorization: Bearer {{token}}
 
 ### =====================================================
 ### ROTA INEXISTENTE
@@ -311,3 +406,19 @@ DELETE {{baseUrl}}/usuarios/{{criarUsuario.response.body.id}}
 
 ### Rota inexistente (404)
 GET {{baseUrl}}/rota-que-nao-existe
+
+
+### =====================================================
+### LOGOUT (rode por último)
+### =====================================================
+
+### Logout (204)
+POST {{baseUrl}}/logout
+Authorization: Bearer {{token}}
+
+### Usar o mesmo token depois do logout (401)
+POST {{baseUrl}}/logout
+Authorization: Bearer {{token}}
+
+### Logout sem token (401)
+POST {{baseUrl}}/logout

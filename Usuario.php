@@ -139,6 +139,19 @@ class Usuario {
         return $smt->rowCount() > 0;
     }
 
+    // Usado só no login: é o único SELECT que traz o senha_hash, e ele nunca vai para a resposta.
+    // Tutores não fazem login: só funcionários (perfis diferentes de 'tutor').
+    public function buscarFuncionarioPorEmail(string $email) {
+        $sql = "SELECT u.id_usuario AS id, u.senha_hash
+                FROM usuarios u
+                JOIN perfil pf ON pf.perfil_id = u.id_perfil
+                WHERE u.email_usuario = :email AND pf.tipo <> 'tutor'";
+        $smt = $this->conexao->prepare($sql);
+        $smt->bindValue(':email', $email);
+        $smt->execute();
+        return $smt->fetch(PDO::FETCH_ASSOC);
+    }
+
     public function excluirUsuario(int $id): bool {
         $sql = "DELETE FROM usuarios WHERE id_usuario = :id";
         $smt = $this->conexao->prepare($sql);

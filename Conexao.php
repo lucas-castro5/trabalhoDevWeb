@@ -7,7 +7,7 @@ class Conexao
         $host = "127.0.0.1";
         $dbname = "petcare";
         $user = "root";
-        $pass = "ceub123456"; 
+        $pass = ""; 
         $port = "3306";
 
         $dns = "mysql:host={$host};dbname={$dbname};port={$port};charset=utf8mb4";

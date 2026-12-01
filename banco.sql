@@ -1,5 +1,7 @@
+SET NAMES utf8mb4;
+
 DROP DATABASE IF EXISTS petcare;
-CREATE DATABASE petcare;
+CREATE DATABASE petcare CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE petcare;
 
 CREATE TABLE perfil (

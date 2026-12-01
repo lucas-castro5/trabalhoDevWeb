@@ -21,6 +21,17 @@ API REST em PHP puro com banco MySQL (via PDO) para gerenciamento de tutores, pe
 - **E-mail:** `professor@petcare.com`
 - **Senha:** `123456` *(gravada no `banco.sql` com hash `password_hash`)*
 
+## Autenticação por token
+1. `POST /login` com `{"email": "...", "senha": "..."}`. A senha é conferida com `password_verify` e a API devolve `{"token": "...", "tipo": "Bearer", "expira_em": "..."}`. O token é gerado com `bin2hex(random_bytes(32))` (64 caracteres), gravado na tabela `tokens` e vale 2 horas.
+2. Nas rotas protegidas, envie o cabeçalho `Authorization: Bearer <token>`.
+3. A função `exigirToken()` (em `index.php`) é chamada no início de cada rota protegida: sem cabeçalho → `401 Token não informado`; token inexistente ou expirado → `401 Token inválido ou expirado`.
+4. `POST /logout` apaga o token da tabela; depois disso o mesmo token passa a dar `401`.
+
+- **Rotas protegidas:** todos os `POST`, `PUT` e `DELETE` de tutores, pets e perfis, e todas as rotas de `/usuarios`. As consultas (`GET`) de tutores, pets e perfis são públicas.
+- **Só funcionários fazem login:** usuários com perfil `tutor` não conseguem logar.
+- E-mail inexistente e senha errada devolvem a mesma mensagem (`E-mail ou senha inválidos`), para não revelar quais e-mails estão cadastrados.
+- A senha nunca aparece em nenhuma resposta da API.
+
 ## Modelagem e regra de exclusão de tutores
 - **Modelagem:** tutores e administradores são armazenados na tabela `usuarios`, diferenciados pela tabela `perfil` (`1 = admin`, `2 = tutor`). As rotas `/tutores` filtram apenas usuários com perfil `tutor`.
 - **Exclusão de tutores (`ON DELETE RESTRICT`):** optamos por **impedir** a exclusão de um tutor que possua pets cadastrados, em vez de apagar os pets em cascata (`ON DELETE CASCADE`), para evitar perda acidental dos registros e do histórico dos animais atendidos pela clínica. Ao tentar excluir um tutor vinculado a pets, o MySQL bloqueia a operação (código `1451`) e a API retorna **`409 Conflict`**. Para excluir o tutor, primeiro é necessário remover ou transferir seus pets.
@@ -32,6 +43,7 @@ API REST em PHP puro com banco MySQL (via PDO) para gerenciamento de tutores, pe
 - `Usuario.php` — operações de banco para tutores (`id_perfil = 2`) e usuários (com `password_hash`)
 - `Pet.php` — operações de banco para pets (incluindo `JOIN` com tutor e filtro `?especie=`)
 - `Perfil.php` — operações de banco para perfis
+- `Token.php` — criação, verificação e exclusão de tokens de acesso
 - `banco.sql` — criação do banco `petcare`, tabelas e dados de exemplo
 - `requisicoes.http` — coleção de requisições cobrindo todas as rotas e casos de erro
 
